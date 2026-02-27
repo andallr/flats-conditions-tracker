@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Texas Flats Conditions Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d1117;
+      --bg-card: #161b22;
+      --bg-card2: #1c2229;
+      --gold: #D4B578;
+      --gold-dim: #a08840;
+      --white: #f0f6fc;
+      --muted: #8b949e;
+      --border: #30363d;
+      --green: #3fb950;
+      --yellow: #d29922;
+      --red: #f85149;
+      --blue: #58a6ff;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--white);
+      min-height: 100vh;
+      padding: 0 0 3rem;
+    }
+
+    /* ── Header ── */
+    header {
+      background: linear-gradient(180deg, #111820 0%, #0d1117 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 1.25rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+    .header-left h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--gold);
+      letter-spacing: -0.02em;
+    }
+    .header-left p {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 0.15rem;
+    }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    /* ── Location picker ── */
+    .location-wrap {
+      position: relative;
+    }
+    select#location {
+      appearance: none;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--white);
+      font-family: inherit;
+      font-size: 0.875rem;
+      font-weight: 500;
+      padding: 0.55rem 2.2rem 0.55rem 0.85rem;
+      border-radius: 8px;
+      cursor: pointer;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    select#location:focus, select#location:hover {
+      border-color: var(--gold);
+    }
+    .location-wrap::after {
+      content: "▾";
+      position: absolute;
+      right: 0.65rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--gold);
+      pointer-events: none;
+      font-size: 0.85rem;
+    }
+
+    /* ── Refresh button ── */
+    #refresh-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--gold);
+      font-family: inherit;
+      font-size: 0.85rem;
+      padding: 0.55rem 0.9rem;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    #refresh-btn:hover { border-color: var(--gold); background: #1c2229; }
+    #refresh-btn.spinning .icon { display: inline-block; animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Main ── */
+    main { padding: 1.5rem 1.5rem 0; max-width: 1100px; margin: 0 auto; }
+
+    /* ── Status / error bar ── */
+    #status-bar {
+      display: none;
+      background: var(--bg-card2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      margin-bottom: 1.25rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    #status-bar.error { border-color: var(--red); color: var(--red); }
+
+    /* ── Day cards grid ── */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 1rem;
+    }
+
+    /* ── Individual day card ── */
+    .day-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      transition: border-color 0.2s, transform 0.15s;
+    }
+    .day-card:hover { border-color: var(--gold-dim); transform: translateY(-2px); }
+    .day-card.today { border-color: var(--gold); }
+
+    .card-header {
+      padding: 0.85rem 1rem 0.6rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+    .day-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    .day-label.today-label { color: var(--gold); }
+    .day-date {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-top: 0.1rem;
+    }
+
+    /* ── Bite score badge ── */
+    .bite-badge {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.1rem;
+      min-width: 52px;
+    }
+    .bite-score {
+      font-size: 1.4rem;
+      font-weight: 700;
+      line-height: 1;
+    }
+    .bite-label {
+      font-size: 0.65rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+    }
+    .badge-go    { color: #3fb950; }
+    .badge-good  { color: #d29922; }
+    .badge-marg  { color: #f85149; }
+
+    /* ── Card body sections ── */
+    .card-body { padding: 0.85rem 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
+
+    .section-title {
+      font-size: 0.68rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      margin-bottom: 0.3rem;
+    }
+
+    /* Tides */
+    .tides-list { display: flex; flex-direction: column; gap: 0.3rem; }
+    .tide-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.83rem;
+    }
+    .tide-type {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      color: var(--muted);
+    }
+    .tide-arrow { font-size: 0.85rem; }
+    .tide-arrow.high { color: var(--blue); }
+    .tide-arrow.low  { color: var(--gold-dim); }
+    .tide-time { font-weight: 500; }
+    .tide-ht   { font-size: 0.78rem; color: var(--muted); }
+
+    /* Wind */
+    .wind-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.9rem;
+    }
+    .wind-speed { font-weight: 600; }
+    .wind-dir   { color: var(--muted); font-size: 0.83rem; }
+    .wind-arrow { font-size: 1.1rem; display: inline-block; }
+
+    /* Moon */
+    .moon-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.88rem;
+    }
+    .moon-emoji { font-size: 1.2rem; }
+    .moon-name  { font-weight: 500; }
+    .moon-pct   { color: var(--muted); font-size: 0.78rem; }
+
+    /* Weather */
+    .weather-row {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+    }
+    .temp-val {
+      font-size: 1rem;
+      font-weight: 600;
+    }
+    .cloud-chip {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    /* Species tip */
+    .species-tip {
+      background: rgba(212, 181, 120, 0.08);
+      border-left: 3px solid var(--gold);
+      border-radius: 0 6px 6px 0;
+      padding: 0.55rem 0.75rem;
+      font-size: 0.8rem;
+      color: var(--gold);
+      line-height: 1.45;
+    }
+
+    /* Skeleton / loading */
+    .skeleton {
+      background: linear-gradient(90deg, #161b22 25%, #1c2229 50%, #161b22 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.2s infinite;
+      border-radius: 4px;
+      height: 14px;
+      margin: 3px 0;
+    }
+    @keyframes shimmer { to { background-position: -200% 0; } }
+    .skeleton.h20 { height: 20px; }
+    .skeleton.h30 { height: 30px; }
+    .skeleton.w60 { width: 60%; }
+    .skeleton.w80 { width: 80%; }
+    .skeleton.w40 { width: 40%; }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center;
+      margin-top: 2rem;
+      color: var(--muted);
+      font-size: 0.75rem;
+    }
+    footer a { color: var(--gold-dim); text-decoration: none; }
+    footer a:hover { color: var(--gold); }
+
+    @media (max-width: 480px) {
+      header { padding: 1rem; }
+      main { padding: 1rem 1rem 0; }
+      .cards-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <h1>🎣 Texas Flats Conditions</h1>
+    <p>Permit · Redfish · Tarpon — Gulf Coast</p>
+  </div>
+  <div class="header-right">
+    <div class="location-wrap">
+      <select id="location">
+        <option value="port-aransas">Port Aransas</option>
+        <option value="rockport">Rockport</option>
+        <option value="corpus-christi">Corpus Christi Bay</option>
+        <option value="south-padre">South Padre Island</option>
+        <option value="galveston">Galveston Bay</option>
+        <option value="matagorda">Matagorda Bay</option>
+      </select>
+    </div>
+    <button id="refresh-btn">
+      <span class="icon">↻</span> Refresh
+    </button>
+  </div>
+</header>
+
+<main>
+  <div id="status-bar"></div>
+  <div class="cards-grid" id="cards-grid">
+    <!-- skeleton placeholders while loading -->
+    <div class="day-card" id="sk1"><div class="card-body"><div class="skeleton h30 w60"></div><div class="skeleton w80"></div><div class="skeleton w40"></div></div></div>
+    <div class="day-card" id="sk2"><div class="card-body"><div class="skeleton h30 w60"></div><div class="skeleton w80"></div><div class="skeleton w40"></div></div></div>
+    <div class="day-card" id="sk3"><div class="card-body"><div class="skeleton h30 w60"></div><div class="skeleton w80"></div><div class="skeleton w40"></div></div></div>
+    <div class="day-card" id="sk4"><div class="card-body"><div class="skeleton h30 w60"></div><div class="skeleton w80"></div><div class="skeleton w40"></div></div></div>
+  </div>
+</main>
+
+<footer>
+  <p>Data: <a href="https://tidesandcurrents.noaa.gov/" target="_blank">NOAA CO-OPS</a> · <a href="https://open-meteo.com/" target="_blank">Open-Meteo</a> · Built for the boat ramp 🛶</p>
+</footer>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  CONFIGURATION
+// ═══════════════════════════════════════════════════════════════
+const LOCATIONS = {
+  'port-aransas': {
+    name: 'Port Aransas',
+    noaaStation: '8775241',
+    lat: 27.8339, lon: -97.0641
+  },
+  'rockport': {
+    name: 'Rockport',
+    noaaStation: '8774770',
+    lat: 28.0206, lon: -97.0541
+  },
+  'corpus-christi': {
+    name: 'Corpus Christi Bay',
+    noaaStation: '8775296',
+    lat: 27.8006, lon: -97.3964
+  },
+  'south-padre': {
+    name: 'South Padre Island',
+    noaaStation: '8779748',
+    lat: 26.1143, lon: -97.1675
+  },
+  'galveston': {
+    name: 'Galveston Bay',
+    noaaStation: '8771341',
+    lat: 29.3013, lon: -94.7977
+  },
+  'matagorda': {
+    name: 'Matagorda Bay',
+    noaaStation: '8773767',
+    lat: 28.7022, lon: -95.9789
+  }
+};
+
+// ═══════════════════════════════════════════════════════════════
+//  MOON PHASE (client-side math)
+// ═══════════════════════════════════════════════════════════════
+function getMoonPhase(date) {
+  // Julian date
+  const Y = date.getFullYear(), M = date.getMonth() + 1, D = date.getDate();
+  let JD;
+  if (M <= 2) { JD = 367 * (Y-1) - Math.floor(7*(Y-1+Math.floor((M+9)/12))/4) + Math.floor(275*M/9) + D + 1721013.5; }
+  else { JD = 367 * Y - Math.floor(7*(Y+Math.floor((M+9)/12))/4) + Math.floor(275*M/9) + D + 1721013.5; }
+  // Known new moon: Jan 6 2000 = JD 2451549.5
+  const daysSince = JD - 2451549.5;
+  const lunations = daysSince / 29.53058867;
+  const phase = lunations - Math.floor(lunations); // 0–1
+  const pct = Math.round(phase * 100);
+
+  let name, emoji;
+  if (phase < 0.03 || phase >= 0.97)         { name = 'New Moon';       emoji = '🌑'; }
+  else if (phase < 0.22)                      { name = 'Waxing Crescent'; emoji = '🌒'; }
+  else if (phase < 0.28)                      { name = 'First Quarter';   emoji = '🌓'; }
+  else if (phase < 0.47)                      { name = 'Waxing Gibbous';  emoji = '🌔'; }
+  else if (phase < 0.53)                      { name = 'Full Moon';       emoji = '🌕'; }
+  else if (phase < 0.72)                      { name = 'Waning Gibbous';  emoji = '🌖'; }
+  else if (phase < 0.78)                      { name = 'Last Quarter';    emoji = '🌗'; }
+  else                                        { name = 'Waning Crescent'; emoji = '🌘'; }
+
+  // Score: full/new = 2, within 3 days of either = 1
+  const daysToFull = Math.abs(phase - 0.5) * 29.53;
+  const daysToNew  = Math.min(phase, 1 - phase) * 29.53;
+  const moonBonus  = (daysToNew <= 2 || daysToFull <= 2) ? 2 : (daysToNew <= 5 || daysToFull <= 5) ? 1 : 0;
+
+  return { name, emoji, pct, phase, moonBonus };
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  DATE HELPERS
+// ═══════════════════════════════════════════════════════════════
+function fmtDate(date) {
+  return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/Chicago' });
+}
+function noaaDateStr(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}${m}${d}`;
+}
+function fmt12h(t) {
+  // t = "HH:MM" (24h)
+  const [h, m] = t.split(':').map(Number);
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  const hr = h % 12 || 12;
+  return `${hr}:${String(m).padStart(2, '0')} ${ampm}`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  WIND DIRECTION
+// ═══════════════════════════════════════════════════════════════
+function degToCompass(deg) {
+  const dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  return dirs[Math.round(deg / 22.5) % 16];
+}
+function windArrowStyle(deg) {
+  return `transform: rotate(${deg + 180}deg);`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  BITE WINDOW SCORE
+// ═══════════════════════════════════════════════════════════════
+function calcBiteScore({ tides, windSpeed, moonBonus, cloudCover, date }) {
+  let score = 0;
+  let reasons = [];
+
+  // 1. Incoming tide in morning (+3)
+  // Find if there's a tide going HIGH between 05:00 and 11:00
+  let morningIncoming = false;
+  if (tides && tides.length) {
+    for (let i = 0; i < tides.length - 1; i++) {
+      const current = tides[i], next = tides[i + 1];
+      const time = current.t ? current.t.split(' ')[1] : '';
+      const hour = parseInt(time.split(':')[0], 10);
+      if (next.type === 'H' && hour >= 5 && hour <= 10) {
+        morningIncoming = true;
+        break;
+      }
+    }
+    // Also check if first high is in morning range
+    if (!morningIncoming) {
+      const highs = tides.filter(t => t.type === 'H');
+      for (const h of highs) {
+        const time = h.t ? h.t.split(' ')[1] : '';
+        const hour = parseInt(time.split(':')[0], 10);
+        if (hour >= 6 && hour <= 10) { morningIncoming = true; break; }
+      }
+    }
+  }
+  if (morningIncoming) { score += 3; reasons.push('morning incoming tide'); }
+
+  // 2. Wind < 12 mph (+3)
+  if (windSpeed !== null && windSpeed < 12) {
+    // convert from km/h to mph
+    const mph = windSpeed * 0.621371;
+    if (mph < 12) { score += 3; reasons.push('light wind'); }
+  } else if (windSpeed !== null) {
+    // windSpeed is already max in km/h; convert
+    const mph = windSpeed * 0.621371;
+    if (mph < 12) { score += 3; reasons.push('light wind'); }
+  }
+
+  // 3. Moon near new or full (+2)
+  score += moonBonus;
+  if (moonBonus > 0) reasons.push('favorable moon');
+
+  // 4. Partly cloudy / overcast — not full sun (+2)
+  // cloud_cover_mean: 0-20 = clear, 20-60 = partly cloudy, >60 = overcast
+  if (cloudCover !== null) {
+    if (cloudCover >= 20 && cloudCover <= 85) { score += 2; reasons.push('cloud cover'); }
+  }
+
+  return { score: Math.min(score, 10), reasons };
+}
+
+function badgeClass(score) {
+  if (score >= 8) return 'badge-go';
+  if (score >= 5) return 'badge-good';
+  return 'badge-marg';
+}
+function badgeLabel(score) {
+  if (score >= 8) return '🔥 GO';
+  if (score >= 5) return '✅ GOOD';
+  return '⚠️ MARGINAL';
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  SPECIES TIPS
+// ═══════════════════════════════════════════════════════════════
+function getSpeciesTip(score, reasons, windSpeedMph) {
+  if (score < 5) return null;
+
+  const hasMorningTide = reasons.includes('morning incoming tide');
+  const hasLightWind   = reasons.includes('light wind');
+  const hasMoon        = reasons.includes('favorable moon');
+  const hasCloud       = reasons.includes('cloud cover');
+
+  if (hasMorningTide && hasLightWind && score >= 8) {
+    return '🎯 Permit tailing conditions — incoming morning tide + calm wind. Work the edges of the flat on incoming water.';
+  }
+  if (hasMorningTide && hasLightWind) {
+    return '🐟 Redfish should be actively feeding. Incoming tide pushes bait onto the flats — throw weedless flies in the back of pockets.';
+  }
+  if (hasMoon && hasLightWind && score >= 7) {
+    return '🌙 Strong moon phase + calm conditions = tarpon rolling. Tarpon are active on moon-phase tides — fish passes and channels at dawn.';
+  }
+  if (hasLightWind && hasCloud) {
+    return '☁️ Overcast + light wind = happy redfish. They lose their wariness in diffuse light. Expect tailing fish mid-flat.';
+  }
+  if (score >= 5) {
+    return '🎣 Decent conditions for the flats. Focus on structure edges and current seams. Redfish are your most reliable target today.';
+  }
+  return null;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  CLOUD COVER LABEL
+// ═══════════════════════════════════════════════════════════════
+function cloudLabel(pct) {
+  if (pct === null) return { label: '—', icon: '⬜' };
+  if (pct < 15)  return { label: 'Clear', icon: '☀️' };
+  if (pct < 40)  return { label: 'Mostly clear', icon: '🌤️' };
+  if (pct < 65)  return { label: 'Partly cloudy', icon: '⛅' };
+  if (pct < 85)  return { label: 'Mostly cloudy', icon: '🌥️' };
+  return { label: 'Overcast', icon: '☁️' };
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  RENDER CARD
+// ═══════════════════════════════════════════════════════════════
+function renderCard(dayData, isToday) {
+  const { date, tides, windSpeed, windDir, cloudCover, tempMax, moonPhase } = dayData;
+
+  // ── Bite score ──
+  const windMph = windSpeed !== null ? windSpeed * 0.621371 : null;
+  const { score, reasons } = calcBiteScore({
+    tides, windSpeed, moonBonus: moonPhase.moonBonus, cloudCover, date
+  });
+  const bClass = badgeClass(score);
+  const bLabel = badgeLabel(score);
+  const tip = getSpeciesTip(score, reasons, windMph);
+
+  // ── Tide rows HTML ──
+  let tideHTML = '';
+  if (tides && tides.length > 0) {
+    // Filter to only this day's tides
+    tideHTML = tides.map(t => {
+      const isHigh = t.type === 'H';
+      const timeStr = t.t ? fmt12h(t.t.split(' ')[1]) : '—';
+      const ht = t.v ? parseFloat(t.v).toFixed(1) + ' ft' : '';
+      return `
+        <div class="tide-row">
+          <div class="tide-type">
+            <span class="tide-arrow ${isHigh ? 'high' : 'low'}">${isHigh ? '▲' : '▼'}</span>
+            <span>${isHigh ? 'High' : 'Low'}</span>
+          </div>
+          <span class="tide-time">${timeStr}</span>
+          <span class="tide-ht">${ht}</span>
+        </div>`;
+    }).join('');
+  } else {
+    tideHTML = '<div class="tide-row" style="color:var(--muted);font-size:0.8rem;">Tide data unavailable</div>';
+  }
+
+  // ── Wind HTML ──
+  const windMphStr = windMph !== null ? Math.round(windMph) + ' mph' : '—';
+  const windDirStr = windDir !== null ? degToCompass(windDir) : '';
+  const windColorStyle = windMph !== null && windMph < 12 ? 'color:var(--green)' : windMph !== null && windMph < 20 ? 'color:var(--yellow)' : 'color:var(--red)';
+  const arrowDeg = windDir !== null ? windDir + 180 : 0;
+
+  // ── Cloud cover ──
+  const cl = cloudLabel(cloudCover);
+
+  // ── Temp ──
+  const tempF = tempMax !== null ? Math.round(tempMax * 9/5 + 32) + '°F' : '—';
+
+  // ── Tip HTML ──
+  const tipHTML = tip
+    ? `<div class="species-tip">${tip}</div>`
+    : '';
+
+  const card = document.createElement('div');
+  card.className = `day-card${isToday ? ' today' : ''}`;
+  card.innerHTML = `
+    <div class="card-header">
+      <div>
+        <div class="day-label ${isToday ? 'today-label' : ''}">${isToday ? 'TODAY' : fmtDate(date).split(',')[0]}</div>
+        <div class="day-date">${fmtDate(date).replace(/^[A-Za-z]+,?\s*/, '')}</div>
+      </div>
+      <div class="bite-badge ${bClass}">
+        <div class="bite-score">${score}</div>
+        <div class="bite-label">${bLabel}</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div>
+        <div class="section-title">🌊 Tides</div>
+        <div class="tides-list">${tideHTML}</div>
+      </div>
+      <div>
+        <div class="section-title">💨 Wind</div>
+        <div class="wind-row">
+          <span class="wind-arrow" style="display:inline-block; transform: rotate(${arrowDeg}deg)">↑</span>
+          <span class="wind-speed" style="${windColorStyle}">${windMphStr}</span>
+          <span class="wind-dir">${windDirStr}</span>
+        </div>
+      </div>
+      <div>
+        <div class="section-title">🌙 Moon</div>
+        <div class="moon-row">
+          <span class="moon-emoji">${moonPhase.emoji}</span>
+          <span class="moon-name">${moonPhase.name}</span>
+          <span class="moon-pct">${moonPhase.pct}% illuminated</span>
+        </div>
+      </div>
+      <div>
+        <div class="section-title">🌡️ Weather</div>
+        <div class="weather-row">
+          <span class="temp-val">${tempF}</span>
+          <span class="cloud-chip">${cl.icon} ${cl.label} (${cloudCover ?? '—'}%)</span>
+        </div>
+      </div>
+      ${tipHTML}
+    </div>
+  `;
+  return card;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  FALLBACK / SAMPLE TIDE DATA
+// ═══════════════════════════════════════════════════════════════
+function getSampleTides(dateStr) {
+  // Simple alternating pattern — realistic-ish for Gulf Coast (diurnal mixed)
+  const d = new Date(dateStr + 'T00:00:00');
+  const offH = (d.getDay() * 47) % 60;
+  return [
+    { t: `${dateStr} 06:${String(offH).padStart(2,'0')}`, v: '1.4', type: 'H' },
+    { t: `${dateStr} 12:${String((offH+18)%60).padStart(2,'0')}`, v: '0.2', type: 'L' },
+    { t: `${dateStr} 18:${String((offH+35)%60).padStart(2,'0')}`, v: '1.1', type: 'H' },
+    { t: `${dateStr} 23:${String((offH+50)%60).padStart(2,'0')}`, v: '0.3', type: 'L' },
+  ];
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  FETCH DATA
+// ═══════════════════════════════════════════════════════════════
+async function fetchTides(stationId, dates) {
+  // Fetch all 4 days in one call
+  const begin = noaaDateStr(dates[0]);
+  const end   = noaaDateStr(dates[dates.length - 1]);
+  const url = `https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?product=predictions&datum=MLLW&time_zone=lst_ldt&interval=hilo&units=english&application=rustyr&format=json&station=${stationId}&begin_date=${begin}&end_date=${end}`;
+  try {
+    const res = await fetch(url);
+    const data = await res.json();
+    if (data.predictions) return data.predictions;
+    return null;
+  } catch(e) {
+    return null;
+  }
+}
+
+async function fetchWeather(lat, lon) {
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=wind_speed_10m_max,wind_direction_10m_dominant,cloud_cover_mean,temperature_2m_max&timezone=America%2FChicago&forecast_days=4`;
+  try {
+    const res = await fetch(url);
+    return await res.json();
+  } catch(e) {
+    return null;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  MAIN LOAD FUNCTION
+// ═══════════════════════════════════════════════════════════════
+async function loadData() {
+  const locKey = document.getElementById('location').value;
+  const loc    = LOCATIONS[locKey];
+  const grid   = document.getElementById('cards-grid');
+  const statusBar = document.getElementById('status-bar');
+
+  // Show loading skeletons
+  grid.innerHTML = [1,2,3,4].map(() => `
+    <div class="day-card">
+      <div class="card-body">
+        <div class="skeleton h30 w60"></div>
+        <div class="skeleton w80"></div>
+        <div class="skeleton w40"></div>
+        <div class="skeleton w80" style="margin-top:8px"></div>
+        <div class="skeleton w60"></div>
+      </div>
+    </div>`).join('');
+
+  statusBar.style.display = 'none';
+  statusBar.className = '';
+
+  // Build 4-day date array (today + 3)
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const dates = [0, 1, 2, 3].map(i => {
+    const d = new Date(today);
+    d.setDate(d.getDate() + i);
+    return d;
+  });
+
+  // ── Fetch both in parallel ──
+  const [tidesRaw, weather] = await Promise.all([
+    fetchTides(loc.noaaStation, dates),
+    fetchWeather(loc.lat, loc.lon)
+  ]);
+
+  // ── Process tides — group by date ──
+  let tidesByDate = {};
+  if (tidesRaw) {
+    for (const t of tidesRaw) {
+      const dateKey = t.t.split(' ')[0]; // YYYY-MM-DD
+      if (!tidesByDate[dateKey]) tidesByDate[dateKey] = [];
+      tidesByDate[dateKey].push(t);
+    }
+  }
+
+  // ── Warn if data is missing ──
+  let warns = [];
+  if (!tidesRaw)  warns.push('NOAA tide data unavailable — using estimated tides');
+  if (!weather)   warns.push('Weather data unavailable');
+  if (warns.length) {
+    statusBar.style.display = 'block';
+    statusBar.textContent = '⚠️ ' + warns.join(' · ');
+  }
+
+  // ── Build day data ──
+  grid.innerHTML = '';
+  dates.forEach((date, i) => {
+    const yyyy = date.getFullYear();
+    const mm   = String(date.getMonth() + 1).padStart(2, '0');
+    const dd   = String(date.getDate()).padStart(2, '0');
+    const dateKey = `${yyyy}-${mm}-${dd}`;
+
+    const tides = tidesByDate[dateKey] || getSampleTides(dateKey);
+
+    const windSpeed   = weather?.daily?.wind_speed_10m_max?.[i] ?? null;   // km/h
+    const windDir     = weather?.daily?.wind_direction_10m_dominant?.[i] ?? null;
+    const cloudCover  = weather?.daily?.cloud_cover_mean?.[i] ?? null;
+    const tempMax     = weather?.daily?.temperature_2m_max?.[i] ?? null;   // °C
+    const moonPhase   = getMoonPhase(date);
+
+    const dayData = { date, tides, windSpeed, windDir, cloudCover, tempMax, moonPhase };
+    const card = renderCard(dayData, i === 0);
+    grid.appendChild(card);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  EVENT LISTENERS
+// ═══════════════════════════════════════════════════════════════
+document.getElementById('location').addEventListener('change', loadData);
+
+document.getElementById('refresh-btn').addEventListener('click', () => {
+  const btn = document.getElementById('refresh-btn');
+  btn.classList.add('spinning');
+  loadData().finally(() => btn.classList.remove('spinning'));
+});
+
+// ── Kick off initial load ──
+loadData();
+</script>
+</body>
+</html>
